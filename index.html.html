@@ -1,0 +1,1891 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ACL重建数据库 — 临床数据采集表 v2.0</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@300;400;500;600;700&family=Source+Serif+4:wght@400;600;700&display=swap');
+
+  :root {
+    --primary: #1a5276;
+    --primary-light: #2980b9;
+    --accent: #c0392b;
+    --bg: #f8f9fa;
+    --card: #ffffff;
+    --border: #d5dbdb;
+    --text: #2c3e50;
+    --text-light: #7f8c8d;
+    --section-bg: #eaf2f8;
+    --highlight: #fef9e7;
+    --success: #27ae60;
+    --success-light: #eafaf1;
+    --warning: #f39c12;
+    --danger: #e74c3c;
+    --follow-up: #8e44ad;
+    --follow-up-light: #f4ecf7;
+    --rehab: #16a085;
+    --rehab-light: #e8f8f5;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans SC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 14px;
+  }
+
+  .container { max-width: 980px; margin: 0 auto; padding: 20px; }
+
+  /* Header */
+  .form-header {
+    background: linear-gradient(135deg, var(--primary), var(--primary-light));
+    color: white;
+    padding: 28px 32px;
+    border-radius: 12px;
+    margin-bottom: 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .form-header::after {
+    content: '';
+    position: absolute;
+    top: -50%;
+    right: -10%;
+    width: 300px;
+    height: 300px;
+    background: rgba(255,255,255,0.05);
+    border-radius: 50%;
+  }
+  .form-header h1 {
+    font-family: 'Source Serif 4', serif;
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .form-header p { opacity: 0.85; font-size: 13px; }
+
+  /* Phase selector */
+  .phase-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 6px;
+    background: var(--card);
+    border-radius: 10px;
+    padding: 6px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+  }
+  .phase-btn {
+    flex: 1;
+    padding: 10px 8px;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s;
+    text-align: center;
+    background: transparent;
+    color: var(--text-light);
+  }
+  .phase-btn:hover { background: #f0f0f0; }
+  .phase-btn.active-preop {
+    background: var(--primary);
+    color: white;
+    box-shadow: 0 2px 8px rgba(26,82,118,0.3);
+  }
+  .phase-btn.active-followup {
+    background: var(--follow-up);
+    color: white;
+    box-shadow: 0 2px 8px rgba(142,68,173,0.3);
+  }
+  .phase-btn .phase-icon { font-size: 16px; display: block; margin-bottom: 2px; }
+
+  /* Tab nav */
+  .tab-nav {
+    display: flex;
+    gap: 3px;
+    background: var(--card);
+    border-radius: 10px;
+    padding: 5px;
+    margin-bottom: 20px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+    overflow-x: auto;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    flex: 1;
+    min-width: 100px;
+    padding: 9px 8px;
+    border: none;
+    background: transparent;
+    border-radius: 7px;
+    cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-light);
+    transition: all 0.2s;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .tab-btn:hover { background: var(--section-bg); color: var(--text); }
+  .tab-btn.active {
+    background: var(--primary);
+    color: white;
+    box-shadow: 0 2px 8px rgba(26,82,118,0.3);
+  }
+  .tab-btn.active-fu {
+    background: var(--follow-up);
+    color: white;
+    box-shadow: 0 2px 8px rgba(142,68,173,0.3);
+  }
+
+  /* Panels */
+  .phase-panel { display: none; }
+  .phase-panel.active { display: block; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 18px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+    border: 1px solid var(--border);
+  }
+  .card.card-fu { border-left: 3px solid var(--follow-up); }
+  .card.card-rehab { border-left: 3px solid var(--rehab); }
+
+  .section-title {
+    font-family: 'Source Serif 4', serif;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--primary);
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--primary-light);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .section-title.fu-title { color: var(--follow-up); border-bottom-color: var(--follow-up); }
+  .section-title.rehab-title { color: var(--rehab); border-bottom-color: var(--rehab); }
+
+  .badge {
+    font-size: 11px;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-weight: 500;
+    color: white;
+  }
+  .badge-primary { background: var(--primary); }
+  .badge-fu { background: var(--follow-up); }
+  .badge-rehab { background: var(--rehab); }
+  .badge-warn { background: var(--warning); color: #333; }
+
+  .subsection-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--primary-light);
+    margin: 14px 0 8px;
+  }
+  .subsection-title.fu-sub { color: var(--follow-up); }
+  .subsection-title.rehab-sub { color: var(--rehab); }
+
+  .field-hint {
+    font-size: 12px;
+    color: var(--text-light);
+    font-style: italic;
+    margin-bottom: 8px;
+  }
+
+  /* Form elements */
+  .form-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .form-row-2 { grid-template-columns: 1fr 1fr; }
+  .form-row-3 { grid-template-columns: 1fr 1fr 1fr; }
+  .form-row-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+  .form-row-5 { grid-template-columns: 1fr 1fr 1fr 1fr 1fr; }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .form-group label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text);
+  }
+  .form-group .required { color: var(--accent); margin-left: 2px; }
+  .form-group input[type="text"],
+  .form-group input[type="number"],
+  .form-group input[type="date"],
+  .form-group select,
+  .form-group textarea {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 13px;
+    transition: border-color 0.2s;
+    background: white;
+  }
+  .form-group input:focus,
+  .form-group select:focus,
+  .form-group textarea:focus {
+    outline: none;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 3px rgba(41,128,185,0.1);
+  }
+  .form-group textarea { resize: vertical; min-height: 56px; }
+
+  /* Checkbox / Radio groups */
+  .check-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s;
+    font-size: 13px;
+    background: white;
+    user-select: none;
+  }
+  .check-item:hover { border-color: var(--primary-light); background: var(--section-bg); }
+  .check-item input[type="checkbox"],
+  .check-item input[type="radio"] {
+    accent-color: var(--primary);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+  .check-item:has(input:checked) {
+    border-color: var(--primary);
+    background: var(--section-bg);
+    font-weight: 500;
+  }
+  .check-item.fu-check:has(input:checked) {
+    border-color: var(--follow-up);
+    background: var(--follow-up-light);
+  }
+
+  /* Scale selectors */
+  .scale-row {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    margin: 6px 0 12px;
+    flex-wrap: wrap;
+  }
+  .scale-row .scale-label {
+    font-size: 11px;
+    color: var(--text-light);
+    min-width: 45px;
+  }
+  .scale-row .scale-label:last-child { text-align: right; }
+  .scale-btn {
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: white;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: 500;
+    transition: all 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .scale-btn:hover { border-color: var(--primary-light); background: var(--section-bg); }
+  .scale-btn.selected { background: var(--primary); color: white; border-color: var(--primary); }
+
+  /* Likert matrix */
+  .likert-group {
+    display: grid;
+    grid-template-columns: minmax(160px, 1.2fr) repeat(5, 1fr);
+    gap: 0;
+    margin: 6px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    font-size: 13px;
+  }
+  .likert-header {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 7px 4px;
+    text-align: center;
+    background: var(--section-bg);
+    border-bottom: 1px solid var(--border);
+  }
+  .likert-header:first-child { text-align: left; padding-left: 10px; }
+  .likert-row-item {
+    padding: 6px 4px;
+    border-bottom: 1px solid #eee;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .likert-row-item:first-child { justify-content: flex-start; padding-left: 10px; font-size: 12.5px; }
+  .likert-row-item input[type="radio"] {
+    accent-color: var(--primary);
+    width: 15px;
+    height: 15px;
+    cursor: pointer;
+  }
+  .likert-group.fu-likert .likert-header { background: var(--follow-up-light); }
+  .likert-group.fu-likert .likert-row-item input[type="radio"] { accent-color: var(--follow-up); }
+
+  /* Follow-up timepoint selector */
+  .timepoint-bar {
+    display: flex;
+    gap: 0;
+    margin-bottom: 16px;
+    border: 2px solid var(--follow-up);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .tp-btn {
+    flex: 1;
+    padding: 10px 6px;
+    border: none;
+    background: white;
+    cursor: pointer;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--follow-up);
+    transition: all 0.15s;
+    text-align: center;
+    border-right: 1px solid rgba(142,68,173,0.2);
+  }
+  .tp-btn:last-child { border-right: none; }
+  .tp-btn:hover { background: var(--follow-up-light); }
+  .tp-btn.active { background: var(--follow-up); color: white; }
+
+  /* Progress indicator */
+  .progress-strip {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    margin-bottom: 18px;
+    padding: 0 4px;
+  }
+  .progress-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--text-light);
+    background: white;
+    flex-shrink: 0;
+  }
+  .progress-dot.done { background: var(--primary); color: white; border-color: var(--primary); }
+  .progress-dot.current { background: var(--follow-up); color: white; border-color: var(--follow-up); }
+  .progress-line {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+  }
+  .progress-line.done { background: var(--primary); }
+
+  .divider { height: 1px; background: var(--border); margin: 14px 0; }
+
+  /* Info callout */
+  .callout {
+    padding: 10px 14px;
+    border-radius: 8px;
+    font-size: 12.5px;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .callout-info { background: var(--section-bg); border-left: 3px solid var(--primary-light); }
+  .callout-fu { background: var(--follow-up-light); border-left: 3px solid var(--follow-up); }
+  .callout-rehab { background: var(--rehab-light); border-left: 3px solid var(--rehab); }
+  .callout-icon { font-size: 16px; flex-shrink: 0; }
+
+  /* Buttons */
+  .btn-row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+  .btn {
+    padding: 9px 22px;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Noto Sans SC', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-light); }
+  .btn-fu { background: var(--follow-up); color: white; }
+  .btn-fu:hover { opacity: 0.9; }
+  .btn-outline { background: white; color: var(--primary); border: 1px solid var(--primary); }
+
+  /* Print */
+  @media print {
+    .phase-bar, .tab-nav, .btn-row, .timepoint-bar { display: none; }
+    .phase-panel, .tab-panel { display: block !important; page-break-inside: avoid; }
+    .card { box-shadow: none; border: 1px solid #ccc; }
+  }
+
+  @media (max-width: 768px) {
+    .form-row, .form-row-2, .form-row-3, .form-row-4, .form-row-5 { grid-template-columns: 1fr; }
+    .likert-group { font-size: 11px; grid-template-columns: minmax(100px, 1fr) repeat(5, 1fr); }
+    .tab-btn { min-width: 80px; font-size: 11px; padding: 7px 4px; }
+    .phase-btn { font-size: 12px; padding: 8px 4px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Header -->
+  <div class="form-header">
+    <h1>ACL重建数据库 — 临床数据采集表 v2.0</h1>
+    <p>术前 · 手术记录 · 术后随访 · 康复管理 · 结局评估 — 全流程数据采集</p>
+  </div>
+
+  <!-- ====== PHASE SELECTOR ====== -->
+  <div class="phase-bar">
+    <button class="phase-btn active-preop" onclick="switchPhase('preop',this)">
+      <span class="phase-icon">📋</span>术前 & 手术
+    </button>
+    <button class="phase-btn" onclick="switchPhase('followup',this)">
+      <span class="phase-icon">🔄</span>术后随访
+    </button>
+  </div>
+
+  <!-- ================================================================ -->
+  <!--                      PHASE 1: PRE-OP & SURGERY                   -->
+  <!-- ================================================================ -->
+  <div class="phase-panel active" id="phase_preop">
+
+    <div class="tab-nav" id="preop_tabs">
+      <button class="tab-btn active" data-tab="tab1" data-phase="preop">① 患者信息</button>
+      <button class="tab-btn" data-tab="tab2" data-phase="preop">② 损伤信息</button>
+      <button class="tab-btn" data-tab="tab3" data-phase="preop">③ 术前评估</button>
+      <button class="tab-btn" data-tab="tab4" data-phase="preop">④ 手术记录</button>
+      <button class="tab-btn" data-tab="tab5" data-phase="preop">⑤ 术前PROs</button>
+    </div>
+
+    <!-- TAB 1: 患者信息 -->
+    <div class="tab-panel active" id="tab1">
+      <div class="card">
+        <div class="section-title">患者基本信息 <span class="badge badge-primary">必填</span></div>
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>姓名 <span class="required">*</span></label><input type="text" placeholder="患者姓名"></div>
+          <div class="form-group"><label>住院号 / NHS No</label><input type="text" placeholder="编号"></div>
+          <div class="form-group"><label>病案号</label><input type="text" placeholder="Hospital No"></div>
+        </div>
+        <div class="form-row form-row-4">
+          <div class="form-group"><label>出生日期 <span class="required">*</span></label><input type="date"></div>
+          <div class="form-group">
+            <label>性别 <span class="required">*</span></label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="gender" value="M"> 男</label>
+              <label class="check-item"><input type="radio" name="gender" value="F"> 女</label>
+            </div>
+          </div>
+          <div class="form-group"><label>身高 (cm)</label><input type="number" step="0.1" placeholder="cm"></div>
+          <div class="form-group"><label>体重 (kg)</label><input type="number" step="0.1" placeholder="kg"></div>
+        </div>
+        <div class="form-row form-row-4">
+          <div class="form-group"><label>BMI</label><input type="text" readonly placeholder="自动计算" style="background:#f0f0f0;"></div>
+          <div class="form-group">
+            <label>患侧</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="side" value="L"> 左</label>
+              <label class="check-item"><input type="radio" name="side" value="R"> 右</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>利手</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="dominant" value="L"> 左</label>
+              <label class="check-item"><input type="radio" name="dominant" value="R"> 右</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>吸烟</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="smoke" value="1"> 是</label>
+              <label class="check-item"><input type="radio" name="smoke" value="2"> 已戒</label>
+              <label class="check-item"><input type="radio" name="smoke" value="0"> 否</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="subsection-title">既往手术史 & 家族史</div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label>同侧膝关节既往手术</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="prev_same" value="no"> 无</label>
+              <label class="check-item"><input type="radio" name="prev_same" value="yes"> 有</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>对侧膝关节手术</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="prev_opp" value="no"> 无</label>
+              <label class="check-item"><input type="radio" name="prev_opp" value="acl"> ACL重建</label>
+              <label class="check-item"><input type="radio" name="prev_opp" value="other"> 其他</label>
+            </div>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label>ACL损伤家族史</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="fam" value="no"> 无</label>
+              <label class="check-item"><input type="radio" name="fam" value="yes"> 有</label>
+              <label class="check-item"><input type="radio" name="fam" value="unk"> 不详</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>如有家族史，亲属关系</label>
+            <div class="check-group">
+              <label class="check-item"><input type="checkbox" name="fam_w" value="parents"> 父/母</label>
+              <label class="check-item"><input type="checkbox" name="fam_w" value="sibling"> 兄弟姐妹</label>
+              <label class="check-item"><input type="checkbox" name="fam_w" value="child"> 子女</label>
+              <label class="check-item"><input type="checkbox" name="fam_w" value="other"> 其他</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: 损伤信息 -->
+    <div class="tab-panel" id="tab2">
+      <div class="card">
+        <div class="section-title">损伤信息</div>
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>受伤日期</label><input type="date"></div>
+          <div class="form-group"><label>受伤至手术间隔 (天)</label><input type="number" placeholder="天"></div>
+          <div class="form-group">
+            <label>是否初次ACL损伤</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="first" value="y"> 是</label>
+              <label class="check-item"><input type="radio" name="first" value="n"> 否(翻修)</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsection-title">受伤场景</div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label>是否运动中受伤</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="sport_inj" value="y"> 是</label>
+              <label class="check-item"><input type="radio" name="sport_inj" value="n"> 否</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>接触类型</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="contact" value="c"> 接触性</label>
+              <label class="check-item"><input type="radio" name="contact" value="nc"> 非接触性</label>
+              <label class="check-item"><input type="radio" name="contact" value="ic"> 间接接触</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-hint">运动项目（如适用）</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="sport" value="football"> 足球</label>
+          <label class="check-item"><input type="radio" name="sport" value="basketball"> 篮球</label>
+          <label class="check-item"><input type="radio" name="sport" value="rugby"> 橄榄球</label>
+          <label class="check-item"><input type="radio" name="sport" value="skiing"> 滑雪</label>
+          <label class="check-item"><input type="radio" name="sport" value="tennis"> 网球</label>
+          <label class="check-item"><input type="radio" name="sport" value="badminton"> 羽毛球</label>
+          <label class="check-item"><input type="radio" name="sport" value="running"> 跑步</label>
+          <label class="check-item"><input type="radio" name="sport" value="martial"> 格斗/武术</label>
+          <label class="check-item"><input type="radio" name="sport" value="gymnastics"> 体操</label>
+          <label class="check-item"><input type="radio" name="sport" value="hockey"> 曲棍球</label>
+          <label class="check-item"><input type="radio" name="sport" value="other"> 其他</label>
+        </div>
+
+        <div class="field-hint">非运动受伤原因（如适用）</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="nonsport" value="fall"> 跌倒</label>
+          <label class="check-item"><input type="radio" name="nonsport" value="car"> 交通事故</label>
+          <label class="check-item"><input type="radio" name="nonsport" value="work"> 工作伤</label>
+          <label class="check-item"><input type="radio" name="nonsport" value="assault"> 暴力</label>
+          <label class="check-item"><input type="radio" name="nonsport" value="other"> 其他</label>
+        </div>
+
+        <div class="subsection-title">损伤机制</div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="mech" value="landing"> 落地</label>
+          <label class="check-item"><input type="checkbox" name="mech" value="cutting"> 急停变向</label>
+          <label class="check-item"><input type="checkbox" name="mech" value="pivot"> 扭转</label>
+          <label class="check-item"><input type="checkbox" name="mech" value="hyperext"> 过伸</label>
+          <label class="check-item"><input type="checkbox" name="mech" value="valgus"> 外翻</label>
+          <label class="check-item"><input type="checkbox" name="mech" value="decel"> 减速</label>
+          <label class="check-item"><input type="checkbox" name="mech" value="other"> 其他</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: 术前评估（体格检查 + 影像学）-->
+    <div class="tab-panel" id="tab3">
+      <div class="card">
+        <div class="section-title">术前体格检查</div>
+
+        <div class="subsection-title">关节稳定性试验</div>
+        <div class="likert-group">
+          <div class="likert-header">试验</div>
+          <div class="likert-header">0 (–)</div>
+          <div class="likert-header">1+</div>
+          <div class="likert-header">2+</div>
+          <div class="likert-header">3+</div>
+          <div class="likert-header">未查</div>
+
+          <div class="likert-row-item">Lachman试验</div>
+          <div class="likert-row-item"><input type="radio" name="pre_lach" value="0"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_lach" value="1"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_lach" value="2"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_lach" value="3"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_lach" value="na"></div>
+
+          <div class="likert-row-item">前抽屉试验</div>
+          <div class="likert-row-item"><input type="radio" name="pre_ad" value="0"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ad" value="1"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ad" value="2"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ad" value="3"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ad" value="na"></div>
+
+          <div class="likert-row-item">轴移试验 (Pivot Shift)</div>
+          <div class="likert-row-item"><input type="radio" name="pre_ps" value="0"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ps" value="1"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ps" value="2"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ps" value="3"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_ps" value="na"></div>
+
+          <div class="likert-row-item">McMurray试验</div>
+          <div class="likert-row-item"><input type="radio" name="pre_mc" value="neg"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_mc" value="med"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_mc" value="lat"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_mc" value="both"></div>
+          <div class="likert-row-item"><input type="radio" name="pre_mc" value="na"></div>
+        </div>
+        <div class="field-hint" style="margin-top:-6px;">McMurray: 0=阴性, 1+=内侧, 2+=外侧, 3+=双侧</div>
+
+        <div class="subsection-title">关节活动度 (ROM)</div>
+        <div class="form-row form-row-4">
+          <div class="form-group"><label>患侧伸膝 (°)</label><input type="number" placeholder="如: 0"></div>
+          <div class="form-group"><label>患侧屈膝 (°)</label><input type="number" placeholder="如: 130"></div>
+          <div class="form-group"><label>健侧伸膝 (°)</label><input type="number" placeholder="对照"></div>
+          <div class="form-group"><label>健侧屈膝 (°)</label><input type="number" placeholder="对照"></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>KT-1000 侧-侧差值 (mm)</label><input type="number" step="0.5" placeholder="mm"></div>
+          <div class="form-group"><label>关节积液</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="pre_eff" value="0"> 无</label>
+              <label class="check-item"><input type="radio" name="pre_eff" value="1"> 少量</label>
+              <label class="check-item"><input type="radio" name="pre_eff" value="2"> 中等</label>
+              <label class="check-item"><input type="radio" name="pre_eff" value="3"> 大量</label>
+            </div>
+          </div>
+
+<div class="subsection-title">侧副韧带 / 后交叉 / 后外侧角</div>
+<div class="likert-group">
+  <div class="likert-header">试验</div>
+  <div class="likert-header">0 (–)</div>
+  <div class="likert-header">1+</div>
+  <div class="likert-header">2+</div>
+  <div class="likert-header">3+</div>
+  <div class="likert-header">未查</div>
+
+  <div class="likert-row-item">外翻应力（30°，MCL）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus30" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus30" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus30" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus30" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus30" value="na"></div>
+
+  <div class="likert-row-item">外翻应力（0°，MCL/囊）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus0" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus0" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus0" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus0" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_valgus0" value="na"></div>
+
+  <div class="likert-row-item">内翻应力（30°，LCL）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus30" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus30" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus30" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus30" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus30" value="na"></div>
+
+  <div class="likert-row-item">内翻应力（0°，LCL/囊）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus0" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus0" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus0" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus0" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_varus0" value="na"></div>
+
+  <div class="likert-row-item">后抽屉试验（PCL）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_pd" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_pd" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_pd" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_pd" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_pd" value="na"></div>
+
+  <div class="likert-row-item">后坠试验（Sag sign）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_sag" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_sag" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_sag" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_sag" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_sag" value="na"></div>
+
+  <div class="likert-row-item">Dial test（30°，PLC）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial30" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial30" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial30" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial30" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial30" value="na"></div>
+
+  <div class="likert-row-item">Dial test（90°，PLC/PCL）</div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial90" value="0"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial90" value="1"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial90" value="2"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial90" value="3"></div>
+  <div class="likert-row-item"><input type="radio" name="pre_dial90" value="na"></div>
+</div>
+
+<div class="subsection-title">半月板 / 关节线体征</div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>内侧关节线压痛</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_mjt" value="n"> 无</label>
+      <label class="check-item"><input type="radio" name="pre_mjt" value="y"> 有</label>
+      <label class="check-item"><input type="radio" name="pre_mjt" value="na"> 未查</label>
+    </div>
+  </div>
+  <div class="form-group"><label>外侧关节线压痛</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_ljt" value="n"> 无</label>
+      <label class="check-item"><input type="radio" name="pre_ljt" value="y"> 有</label>
+      <label class="check-item"><input type="radio" name="pre_ljt" value="na"> 未查</label>
+    </div>
+  </div>
+  <div class="form-group"><label>McMurray试验</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_mcm" value="n"> (–)</label>
+      <label class="check-item"><input type="radio" name="pre_mcm" value="y"> (+)</label>
+      <label class="check-item"><input type="radio" name="pre_mcm" value="na"> 未查</label>
+    </div>
+  </div>
+</div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>Thessaly试验</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_thess" value="n"> (–)</label>
+      <label class="check-item"><input type="radio" name="pre_thess" value="y"> (+)</label>
+      <label class="check-item"><input type="radio" name="pre_thess" value="na"> 未查</label>
+    </div>
+  </div>
+  <div class="form-group"><label>髌股研磨试验</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_pf" value="n"> (–)</label>
+      <label class="check-item"><input type="radio" name="pre_pf" value="y"> (+)</label>
+      <label class="check-item"><input type="radio" name="pre_pf" value="na"> 未查</label>
+    </div>
+  </div>
+  <div class="form-group"><label>步态</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_gait" value="normal"> 正常</label>
+      <label class="check-item"><input type="radio" name="pre_gait" value="antalgic"> 跛行/疼痛步态</label>
+      <label class="check-item"><input type="radio" name="pre_gait" value="na"> 未评估</label>
+    </div>
+  </div>
+</div>
+
+<div class="subsection-title">肌肉状态</div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>大腿围差（健-患, cm）</label><input type="number" step="0.1" placeholder="如: 1.5"></div>
+  <div class="form-group"><label>股四头肌抑制 (AMI)</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_ami" value="n"> 无</label>
+      <label class="check-item"><input type="radio" name="pre_ami" value="y"> 有</label>
+      <label class="check-item"><input type="radio" name="pre_ami" value="na"> 未评估</label>
+    </div>
+  </div>
+  <div class="form-group"><label>单腿下蹲质量</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="pre_sls" value="good"> 良好</label>
+      <label class="check-item"><input type="radio" name="pre_sls" value="poor"> 较差</label>
+      <label class="check-item"><input type="radio" name="pre_sls" value="na"> 未评估</label>
+    </div>
+  </div>
+</div>
+
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">术前影像学 (MRI)</div>
+        <div class="subsection-title">ACL状态</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="mri_acl" value="complete"> 完全撕裂</label>
+          <label class="check-item"><input type="radio" name="mri_acl" value="partial"> 部分撕裂</label>
+          <label class="check-item"><input type="radio" name="mri_acl" value="intact"> 完整</label>
+        
+<div class="subsection-title">ACL形态分型（MRI） <span class="badge badge-warn">核心必填</span></div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>撕裂部位</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="mri_acl_loc" value="femoral"> 股骨端</label>
+      <label class="check-item"><input type="radio" name="mri_acl_loc" value="mid"> 中段</label>
+      <label class="check-item"><input type="radio" name="mri_acl_loc" value="tibial"> 胫骨端</label>
+      <label class="check-item"><input type="radio" name="mri_acl_loc" value="na"> 不清/未评估</label>
+    </div>
+  </div>
+  <div class="form-group"><label>束别</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="mri_acl_bundle" value="am"> AM束为主</label>
+      <label class="check-item"><input type="radio" name="mri_acl_bundle" value="pl"> PL束为主</label>
+      <label class="check-item"><input type="radio" name="mri_acl_bundle" value="both"> 双束</label>
+      <label class="check-item"><input type="radio" name="mri_acl_bundle" value="na"> 未评估</label>
+    </div>
+  </div>
+  <div class="form-group"><label>断端形态/可修复性</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="mri_acl_stump" value="good"> 断端完整/近端撕裂（可考虑修复）</label>
+      <label class="check-item"><input type="radio" name="mri_acl_stump" value="poor"> 断端碎裂/退变（更倾向重建）</label>
+      <label class="check-item"><input type="radio" name="mri_acl_stump" value="na"> 未评估</label>
+    </div>
+  </div>
+</div>
+<div class="form-row form-row-2">
+  <div class="form-group"><label>MRI日期</label><input type="date" name="mri_date"></div>
+  <div class="form-group"><label>MRI报告要点（可粘贴）</label><input type="text" name="mri_key" placeholder="如: 骨挫伤, 半月板根部撕裂, 软骨缺损…"></div>
+</div>
+</div>
+
+        <div class="subsection-title">半月板损伤</div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label>内侧半月板</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="mri_mm" value="intact"> 正常</label>
+              <label class="check-item"><input type="radio" name="mri_mm" value="ant"> 前角</label>
+              <label class="check-item"><input type="radio" name="mri_mm" value="body"> 体部</label>
+              <label class="check-item"><input type="radio" name="mri_mm" value="post"> 后角</label>
+              <label class="check-item"><input type="radio" name="mri_mm" value="complex"> 复杂</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>外侧半月板</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="mri_lm" value="intact"> 正常</label>
+              <label class="check-item"><input type="radio" name="mri_lm" value="ant"> 前角</label>
+              <label class="check-item"><input type="radio" name="mri_lm" value="body"> 体部</label>
+              <label class="check-item"><input type="radio" name="mri_lm" value="post"> 后角</label>
+              <label class="check-item"><input type="radio" name="mri_lm" value="complex"> 复杂</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsection-title">合并损伤</div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="mri_assoc" value="mcl"> MCL损伤</label>
+          <label class="check-item"><input type="checkbox" name="mri_assoc" value="lcl"> LCL损伤</label>
+          <label class="check-item"><input type="checkbox" name="mri_assoc" value="pcl"> PCL损伤</label>
+          <label class="check-item"><input type="checkbox" name="mri_assoc" value="bone_bruise"> 骨挫伤</label>
+          <label class="check-item"><input type="checkbox" name="mri_assoc" value="cartilage"> 软骨损伤</label>
+          <label class="check-item"><input type="checkbox" name="mri_assoc" value="none"> 无</label>
+
+<div class="subsection-title">合并损伤分级（如适用） <span class="badge badge-warn">核心必填</span></div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>MCL分级</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="mri_mcl_grade" value="0"> 0</label>
+      <label class="check-item"><input type="radio" name="mri_mcl_grade" value="1"> I</label>
+      <label class="check-item"><input type="radio" name="mri_mcl_grade" value="2"> II</label>
+      <label class="check-item"><input type="radio" name="mri_mcl_grade" value="3"> III</label>
+      <label class="check-item"><input type="radio" name="mri_mcl_grade" value="na"> 未评估</label>
+    </div>
+  </div>
+  <div class="form-group"><label>LCL/PLC分级</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="mri_lcl_grade" value="0"> 0</label>
+      <label class="check-item"><input type="radio" name="mri_lcl_grade" value="1"> I</label>
+      <label class="check-item"><input type="radio" name="mri_lcl_grade" value="2"> II</label>
+      <label class="check-item"><input type="radio" name="mri_lcl_grade" value="3"> III</label>
+      <label class="check-item"><input type="radio" name="mri_lcl_grade" value="na"> 未评估</label>
+    </div>
+  </div>
+  <div class="form-group"><label>PCL分级</label>
+    <div class="check-group">
+      <label class="check-item"><input type="radio" name="mri_pcl_grade" value="0"> 0</label>
+      <label class="check-item"><input type="radio" name="mri_pcl_grade" value="1"> I</label>
+      <label class="check-item"><input type="radio" name="mri_pcl_grade" value="2"> II</label>
+      <label class="check-item"><input type="radio" name="mri_pcl_grade" value="3"> III</label>
+      <label class="check-item"><input type="radio" name="mri_pcl_grade" value="na"> 未评估</label>
+    </div>
+  </div>
+</div>
+
+<div class="subsection-title">骨挫伤 & 软骨损伤（MRI）</div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>骨挫伤部位</label><input type="text" name="mri_bone_bruise" placeholder="如: LFC/LTP, MFC/MTP"></div>
+  <div class="form-group"><label>软骨损伤分区</label><input type="text" name="mri_cart_comp" placeholder="如: PF/内侧/外侧"></div>
+  <div class="form-group"><label>软骨分级（ICRS/Outerbridge）</label><input type="text" name="mri_cart_grade" placeholder="如: ICRS 2-3"></div>
+</div>
+<div class="form-row form-row-3">
+  <div class="form-group"><label>软骨缺损大小 (mm)</label><input type="text" name="mri_cart_size" placeholder="如: 10×8"></div>
+  <div class="form-group"><label>半月板根部/坡道/Ramp</label>
+    <div class="check-group">
+      <label class="check-item"><input type="checkbox" name="mri_men_special" value="root"> 根部撕裂</label>
+      <label class="check-item"><input type="checkbox" name="mri_men_special" value="ramp"> Ramp/后内侧</label>
+      <label class="check-item"><input type="checkbox" name="mri_men_special" value="bh"> 桶柄样</label>
+      <label class="check-item"><input type="checkbox" name="mri_men_special" value="radial"> 放射状</label>
+      <label class="check-item"><input type="checkbox" name="mri_men_special" value="none"> 无/未评估</label>
+    </div>
+  </div>
+  <div class="form-group"><label>半月板挤出 (mm)</label><input type="number" step="0.5" name="mri_men_extr" placeholder="mm"></div>
+</div>
+        </div>
+
+<div class="card">
+  <div class="section-title">术前影像学（X线 / CT）</div>
+  <div class="callout"><span class="callout-icon">🩻</span>建议至少记录：负重位X线（AP/Lateral/Rosenberg/髌股轴位）。若为翻修或复杂畸形，可加CT评估。</div>
+
+  <div class="subsection-title">X线（负重位） <span class="badge badge-warn">核心必填</span></div>
+  <div class="form-row form-row-3">
+    <div class="form-group"><label>是否行X线</label>
+      <div class="check-group">
+        <label class="check-item"><input type="radio" name="pre_xr" value="n"> 未查</label>
+        <label class="check-item"><input type="radio" name="pre_xr" value="y"> 已查</label>
+      </div>
+    </div>
+    <div class="form-group"><label>Kellgren-Lawrence分级</label>
+      <div class="check-group">
+        <label class="check-item"><input type="radio" name="pre_kl" value="0"> 0</label>
+        <label class="check-item"><input type="radio" name="pre_kl" value="1"> I</label>
+        <label class="check-item"><input type="radio" name="pre_kl" value="2"> II</label>
+        <label class="check-item"><input type="radio" name="pre_kl" value="3"> III</label>
+        <label class="check-item"><input type="radio" name="pre_kl" value="4"> IV</label>
+        <label class="check-item"><input type="radio" name="pre_kl" value="na"> 未评估</label>
+      </div>
+    </div>
+    <div class="form-group"><label>后倾斜/胫骨平台后坡（°）</label><input type="number" step="0.1" name="pre_slope" placeholder="可留空"></div>
+  </div>
+
+  <div class="subsection-title">其他影像学</div>
+  <div class="form-row form-row-2">
+    <div class="form-group"><label>Segond骨折/撕脱</label>
+      <div class="check-group">
+        <label class="check-item"><input type="radio" name="pre_segond" value="n"> 无</label>
+        <label class="check-item"><input type="radio" name="pre_segond" value="y"> 有</label>
+        <label class="check-item"><input type="radio" name="pre_segond" value="na"> 未评估</label>
+      </div>
+    </div>
+    <div class="form-group"><label>CT（翻修/复杂情况）</label>
+      <div class="check-group">
+        <label class="check-item"><input type="radio" name="pre_ct" value="n"> 未查</label>
+        <label class="check-item"><input type="radio" name="pre_ct" value="y"> 已查</label>
+      </div>
+    </div>
+  </div>
+  <div class="form-group"><label>影像学备注</label><input type="text" name="pre_img_note" placeholder="如: 机械轴偏移、隧道位置/扩大（翻修）、其他异常…"></div>
+</div>
+
+<div class="card">
+  <div class="section-title">治疗策略 & 决策路径 <span class="badge badge-warn">核心必填</span></div>
+  <div class="callout"><span class="callout-icon">🧭</span>用于把“Torch/ChatGPT Health 路线”落地到院内：把每个病例的<strong>决策节点</strong>标准化记录，才能做保守 vs 手术、部分 vs 完全撕裂、不同策略的结局对比。</div>
+
+  <div class="subsection-title">初始治疗</div>
+  <div class="form-row form-row-3">
+    <div class="form-group"><label>是否先行保守治疗</label>
+      <div class="check-group">
+        <label class="check-item"><input type="radio" name="tx_initial" value="conservative"> 是（保守/预康复）</label>
+        <label class="check-item"><input type="radio" name="tx_initial" value="early_surg"> 否（早期手术）</label>
+        <label class="check-item"><input type="radio" name="tx_initial" value="na"> 不详</label>
+      </div>
+    </div>
+    <div class="form-group"><label>保守/预康复时长（周）</label><input type="number" step="1" name="tx_precon_wk" placeholder="如: 6"></div>
+    <div class="form-group"><label>PT次数（估算）</label><input type="number" step="1" name="tx_pt_n" placeholder="次"></div>
+  </div>
+
+  <div class="subsection-title">手术主要指征（可多选）</div>
+  <div class="check-group">
+    <label class="check-item"><input type="checkbox" name="tx_ind" value="instability"> 反复不稳/打软腿</label>
+    <label class="check-item"><input type="checkbox" name="tx_ind" value="sport_goal"> 竞技/高风险运动目标</label>
+    <label class="check-item"><input type="checkbox" name="tx_ind" value="meniscus"> 合并半月板需要处理</label>
+    <label class="check-item"><input type="checkbox" name="tx_ind" value="work"> 工作需求（体力/警消等）</label>
+    <label class="check-item"><input type="checkbox" name="tx_ind" value="failed_con"> 保守失败</label>
+    <label class="check-item"><input type="checkbox" name="tx_ind" value="other"> 其他</label>
+  </div>
+
+  <div class="form-row form-row-2">
+    <div class="form-group"><label>不稳发作次数（估算）</label><input type="number" step="1" name="tx_giveway_n" placeholder="次"></div>
+    <div class="form-group"><label>目标重返运动水平</label><input type="text" name="tx_goal_rts" placeholder="如: 业余足球/篮球，比赛级别…"></div>
+  </div>
+
+  <div class="subsection-title">核心结局定义（研究对比用）</div>
+  <div class="form-row form-row-2">
+    <div class="form-group"><label>主要结局（Primary outcome）</label><input type="text" name="study_primary" placeholder="如: 2年IKDC / 重返运动率 / 再损伤率"></div>
+    <div class="form-group"><label>次要结局（Secondary outcomes）</label><input type="text" name="study_secondary" placeholder="如: KOOS、Lysholm、KT差值、OA进展…"></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="section-title">研究五大必填字段（校验清单）</div>
+  <div class="callout"><span class="callout-icon">✅</span>下面5项建议作为数据库“必填/强制字段”，缺失会显著降低可比性与科研价值。</div>
+  <ol style="margin:0;padding-left:18px;line-height:1.6;">
+    <li><b>ACL损伤分型</b>：MRI完全/部分 + 撕裂位置/束别/断端形态（本页已录）。</li>
+    <li><b>合并损伤分层</b>：半月板（含根部/Ramp等）+ 软骨分级 + 侧副/PLC/PCL分级（本页已录）。</li>
+    <li><b>治疗策略</b>：先保守多久、为何转手术、关键指征（本页已录）。</li>
+    <li><b>重返运动结局</b>：是否回到受伤前水平、时间、原因（随访页“重返运动结局/康复”已录）。</li>
+    <li><b>自然进展/事件</b>：再损伤、对侧ACL、翻修、OA进展、再次手术（随访页“失败&再损伤/影像学”已录）。</li>
+  </ol>
+</div>
+
+      </div>
+    </div>
+
+    <!-- TAB 4: 手术记录 -->
+    <div class="tab-panel" id="tab4">
+      <div class="card">
+        <div class="section-title">手术基本信息</div>
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>手术日期 <span class="required">*</span></label><input type="date"></div>
+          <div class="form-group"><label>医院</label><input type="text" placeholder="医院"></div>
+          <div class="form-group"><label>主刀医师</label><input type="text" placeholder="术者"></div>
+        </div>
+        <div class="subsection-title">麻醉方式</div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="anaes" value="ga"> 全麻</label>
+          <label class="check-item"><input type="checkbox" name="anaes" value="spinal"> 腰麻</label>
+          <label class="check-item"><input type="checkbox" name="anaes" value="epidural"> 硬膜外</label>
+          <label class="check-item"><input type="checkbox" name="anaes" value="block"> 神经阻滞</label>
+          <label class="check-item"><input type="checkbox" name="anaes" value="other"> 其他</label>
+        </div>
+        <div class="subsection-title">入路</div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="appr" value="arthro"> 关节镜</label>
+          <label class="check-item"><input type="checkbox" name="appr" value="open"> 开放</label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">ACL重建术式</div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label>股骨隧道技术</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="fem_t" value="oi"> Outside-in</label>
+              <label class="check-item"><input type="radio" name="fem_t" value="tt"> 经胫骨</label>
+              <label class="check-item"><input type="radio" name="fem_t" value="am"> AM入路</label>
+              <label class="check-item"><input type="radio" name="fem_t" value="ai"> All-inside</label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label>胫骨隧道技术</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="tib_t" value="oi"> Outside-in</label>
+              <label class="check-item"><input type="radio" name="tib_t" value="io"> Inside-out</label>
+              <label class="check-item"><input type="radio" name="tib_t" value="ai"> All-inside</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsection-title">移植物</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="graft" value="hs"> 自体腘绳肌腱</label>
+          <label class="check-item"><input type="radio" name="graft" value="bptb"> 自体骨-髌腱-骨</label>
+          <label class="check-item"><input type="radio" name="graft" value="quad"> 自体股四头肌腱</label>
+          <label class="check-item"><input type="radio" name="graft" value="allo"> 同种异体</label>
+          <label class="check-item"><input type="radio" name="graft" value="synth"> 人工韧带</label>
+          <label class="check-item"><input type="radio" name="graft" value="other"> 其他</label>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>股骨侧固定</label><input type="text" placeholder="如: Endobutton"></div>
+          <div class="form-group"><label>胫骨侧固定</label><input type="text" placeholder="如: 挤压螺钉"></div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group">
+            <label>髁间窝成形 (Notchplasty)</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="notch" value="n"> 未行</label>
+              <label class="check-item"><input type="radio" name="notch" value="y"> 已行</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">术中所见 — 软骨 & 半月板 & 附加手术</div>
+        <div class="subsection-title">关节软骨</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="cart" value="n"> 正常</label>
+          <label class="check-item"><input type="radio" name="cart" value="y"> 异常</label>
+        </div>
+        <div class="field-hint">异常部位（如适用）</div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="cart_loc" value="pat"> 髌骨</label>
+          <label class="check-item"><input type="checkbox" name="cart_loc" value="tro"> 滑车</label>
+          <label class="check-item"><input type="checkbox" name="cart_loc" value="mfc"> 内侧股骨髁</label>
+          <label class="check-item"><input type="checkbox" name="cart_loc" value="lfc"> 外侧股骨髁</label>
+          <label class="check-item"><input type="checkbox" name="cart_loc" value="mtp"> 内侧胫骨平台</label>
+          <label class="check-item"><input type="checkbox" name="cart_loc" value="ltp"> 外侧胫骨平台</label>
+        </div>
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label>ICRS分级</label>
+            <select><option value="">选择</option><option>0</option><option>1A</option><option>1B</option><option>2</option><option>3A</option><option>3B</option><option>3C</option><option>3D</option><option>4A</option><option>4B</option><option>4C</option></select>
+          </div>
+          <div class="form-group"><label>缺损X轴 (mm)</label><input type="number" placeholder="mm"></div>
+          <div class="form-group"><label>缺损Y轴 (mm)</label><input type="number" placeholder="mm"></div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="subsection-title">附加手术</div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="addl" value="none"> 无</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="mm_repair"> 内侧半月板缝合</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="mm_resect"> 内侧半月板切除</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="lm_repair"> 外侧半月板缝合</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="lm_resect"> 外侧半月板切除</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="cart_surg"> 软骨手术</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="all_recon"> ALL重建</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="hto"> 高位胫骨截骨</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="collateral"> 侧副韧带</label>
+          <label class="check-item"><input type="checkbox" name="addl" value="other"> 其他</label>
+        </div>
+
+        <div class="subsection-title">术后半月板状态</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>内侧半月板</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="mm_st" value="n"> 正常</label>
+              <label class="check-item"><input type="radio" name="mm_st" value="23"> 2/3</label>
+              <label class="check-item"><input type="radio" name="mm_st" value="13"> 1/3</label>
+              <label class="check-item"><input type="radio" name="mm_st" value="10"> <10%</label>
+            </div>
+          </div>
+          <div class="form-group"><label>外侧半月板</label>
+            <div class="check-group">
+              <label class="check-item"><input type="radio" name="lm_st" value="n"> 正常</label>
+              <label class="check-item"><input type="radio" name="lm_st" value="23"> 2/3</label>
+              <label class="check-item"><input type="radio" name="lm_st" value="13"> 1/3</label>
+              <label class="check-item"><input type="radio" name="lm_st" value="10"> <10%</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="subsection-title">术中并发症</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="comp" value="n"> 无</label>
+          <label class="check-item"><input type="radio" name="comp" value="y"> 有</label>
+        </div>
+        <div class="check-group">
+          <label class="check-item"><input type="checkbox" name="comp_t" value="pat_fx"> 髌骨骨折</label>
+          <label class="check-item"><input type="checkbox" name="comp_t" value="fem_blow"> 股骨隧道劈裂</label>
+          <label class="check-item"><input type="checkbox" name="comp_t" value="vasc"> 血管损伤</label>
+          <label class="check-item"><input type="checkbox" name="comp_t" value="nerve"> 神经损伤</label>
+          <label class="check-item"><input type="checkbox" name="comp_t" value="hemorrhage"> 出血</label>
+          <label class="check-item"><input type="checkbox" name="comp_t" value="implant"> 内固定问题</label>
+          <label class="check-item"><input type="checkbox" name="comp_t" value="other"> 其他</label>
+        </div>
+        <div class="form-group"><label>并发症说明</label><textarea placeholder="补充描述..."></textarea></div>
+      </div>
+    </div>
+
+    <!-- TAB 5: 术前PROs (IKDC + Tegner + KOOS + EQ-5D) -->
+    <div class="tab-panel" id="tab5">
+      <div class="card">
+        <div class="section-title">术前IKDC主观评分 <span class="badge badge-primary">Pre-op</span></div>
+        <div class="callout callout-info"><span class="callout-icon">📝</span>完整IKDC问卷含Q1-Q10，此处呈现核心条目。各问题评分自动汇总为0-100分。</div>
+
+        <div class="subsection-title">Q1 无痛时最高活动水平</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="ik1" value="4"> 剧烈(跳/转)</label>
+          <label class="check-item"><input type="radio" name="ik1" value="3"> 重度(滑雪/网球)</label>
+          <label class="check-item"><input type="radio" name="ik1" value="2"> 中度(跑步)</label>
+          <label class="check-item"><input type="radio" name="ik1" value="1"> 轻度(步行)</label>
+          <label class="check-item"><input type="radio" name="ik1" value="0"> 无法活动</label>
+        </div>
+
+        <div class="subsection-title">Q2 疼痛频率 (0=从不 → 10=持续)</div>
+        <div class="scale-row">
+          <span class="scale-label">从不</span>
+          <button class="scale-btn" onclick="selS(this,'ik2')">0</button><button class="scale-btn" onclick="selS(this,'ik2')">1</button><button class="scale-btn" onclick="selS(this,'ik2')">2</button><button class="scale-btn" onclick="selS(this,'ik2')">3</button><button class="scale-btn" onclick="selS(this,'ik2')">4</button><button class="scale-btn" onclick="selS(this,'ik2')">5</button><button class="scale-btn" onclick="selS(this,'ik2')">6</button><button class="scale-btn" onclick="selS(this,'ik2')">7</button><button class="scale-btn" onclick="selS(this,'ik2')">8</button><button class="scale-btn" onclick="selS(this,'ik2')">9</button><button class="scale-btn" onclick="selS(this,'ik2')">10</button>
+          <span class="scale-label">持续</span>
+        </div>
+
+        <div class="subsection-title">Q3 疼痛程度 (0=无 → 10=最重)</div>
+        <div class="scale-row">
+          <span class="scale-label">无痛</span>
+          <button class="scale-btn" onclick="selS(this,'ik3')">0</button><button class="scale-btn" onclick="selS(this,'ik3')">1</button><button class="scale-btn" onclick="selS(this,'ik3')">2</button><button class="scale-btn" onclick="selS(this,'ik3')">3</button><button class="scale-btn" onclick="selS(this,'ik3')">4</button><button class="scale-btn" onclick="selS(this,'ik3')">5</button><button class="scale-btn" onclick="selS(this,'ik3')">6</button><button class="scale-btn" onclick="selS(this,'ik3')">7</button><button class="scale-btn" onclick="selS(this,'ik3')">8</button><button class="scale-btn" onclick="selS(this,'ik3')">9</button><button class="scale-btn" onclick="selS(this,'ik3')">10</button>
+          <span class="scale-label">极重</span>
+        </div>
+
+        <div class="subsection-title">Q4 僵硬/肿胀</div>
+        <div class="check-group">
+          <label class="check-item"><input type="radio" name="ik4" value="4"> 无</label>
+          <label class="check-item"><input type="radio" name="ik4" value="3"> 轻</label>
+          <label class="check-item"><input type="radio" name="ik4" value="2"> 中</label>
+          <label class="check-item"><input type="radio" name="ik4" value="1"> 重</label>
+          <label class="check-item"><input type="radio" name="ik4" value="0"> 极重</label>
+        </div>
+
+        <div class="subsection-title">Q9 活动困难度</div>
+        <div class="likert-group">
+          <div class="likert-header">活动</div><div class="likert-header">无困难</div><div class="likert-header">轻度</div><div class="likert-header">中度</div><div class="likert-header">极度</div><div class="likert-header">无法</div>
+          <div class="likert-row-item">上楼</div><div class="likert-row-item"><input type="radio" name="ik9a" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9a" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9a" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9a" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9a" value="0"></div>
+          <div class="likert-row-item">下楼</div><div class="likert-row-item"><input type="radio" name="ik9b" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9b" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9b" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9b" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9b" value="0"></div>
+          <div class="likert-row-item">跪</div><div class="likert-row-item"><input type="radio" name="ik9c" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9c" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9c" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9c" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9c" value="0"></div>
+          <div class="likert-row-item">深蹲</div><div class="likert-row-item"><input type="radio" name="ik9d" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9d" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9d" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9d" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9d" value="0"></div>
+          <div class="likert-row-item">直线跑</div><div class="likert-row-item"><input type="radio" name="ik9g" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9g" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9g" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9g" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9g" value="0"></div>
+          <div class="likert-row-item">单腿跳落</div><div class="likert-row-item"><input type="radio" name="ik9h" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9h" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9h" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9h" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9h" value="0"></div>
+          <div class="likert-row-item">急停急转</div><div class="likert-row-item"><input type="radio" name="ik9i" value="4"></div><div class="likert-row-item"><input type="radio" name="ik9i" value="3"></div><div class="likert-row-item"><input type="radio" name="ik9i" value="2"></div><div class="likert-row-item"><input type="radio" name="ik9i" value="1"></div><div class="likert-row-item"><input type="radio" name="ik9i" value="0"></div>
+        </div>
+
+        <div class="subsection-title">Q10 膝关节功能评分</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>受伤前功能 (0-10)</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+          <div class="form-group"><label>当前功能 (0-10)</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-title">Tegner活动等级 + KOOS + EQ-5D <span class="badge badge-primary">Pre-op</span></div>
+        <div class="callout callout-info"><span class="callout-icon">💡</span>Tegner (0-10)、KOOS五维度、EQ-5D-5L 采用与前版相同量表结构，此处显示简化入口。随访时将复用同一量表结构，便于纵向对比。</div>
+        <div class="form-row form-row-5">
+          <div class="form-group"><label>Tegner (伤前)</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+          <div class="form-group"><label>Tegner (当前)</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+          <div class="form-group"><label>Lysholm</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>VAS疼痛</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+          <div class="form-group"><label>ACL-RSI</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+        </div>
+        <div class="form-row form-row-5">
+          <div class="form-group"><label>KOOS-疼痛</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>KOOS-症状</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>KOOS-ADL</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>KOOS-运动</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>KOOS-QoL</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+        </div>
+        <div class="form-row form-row-5">
+          <div class="form-group"><label>EQ-活动</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>EQ-自理</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>EQ-日常</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>EQ-疼痛</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>EQ-VAS</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end phase_preop -->
+
+
+  <!-- ================================================================ -->
+  <!--                      PHASE 2: FOLLOW-UP                          -->
+  <!-- ================================================================ -->
+  <div class="phase-panel" id="phase_followup">
+
+    <!-- Timepoint selector -->
+    <div class="callout callout-fu"><span class="callout-icon">🔄</span><b>随访数据采集</b> — 每个随访时间点独立填写一次完整记录，系统自动对比术前基线与各时间点变化。</div>
+
+    <div class="timepoint-bar">
+      <button class="tp-btn active" onclick="selTP(this)">6周</button>
+      <button class="tp-btn" onclick="selTP(this)">3个月</button>
+      <button class="tp-btn" onclick="selTP(this)">6个月</button>
+      <button class="tp-btn" onclick="selTP(this)">1年</button>
+      <button class="tp-btn" onclick="selTP(this)">2年</button>
+      <button class="tp-btn" onclick="selTP(this)">5年</button>
+      <button class="tp-btn" onclick="selTP(this)">其他</button>
+    </div>
+
+    <!-- Progress strip -->
+    <div class="progress-strip">
+      <div class="progress-dot done">术前</div><div class="progress-line done"></div>
+      <div class="progress-dot done">手术</div><div class="progress-line done"></div>
+      <div class="progress-dot current">6W</div><div class="progress-line"></div>
+      <div class="progress-dot">3M</div><div class="progress-line"></div>
+      <div class="progress-dot">6M</div><div class="progress-line"></div>
+      <div class="progress-dot">1Y</div><div class="progress-line"></div>
+      <div class="progress-dot">2Y</div><div class="progress-line"></div>
+      <div class="progress-dot">5Y</div>
+    </div>
+
+    <div class="tab-nav" id="fu_tabs">
+      <button class="tab-btn active-fu" data-tab="fu1" data-phase="followup">A 主观症状</button>
+      <button class="tab-btn" data-tab="fu2" data-phase="followup">B PROs评分</button>
+      <button class="tab-btn" data-tab="fu3" data-phase="followup">C 体格检查</button>
+      <button class="tab-btn" data-tab="fu4" data-phase="followup">D 影像学</button>
+      <button class="tab-btn" data-tab="fu5" data-phase="followup">E 康复情况</button>
+      <button class="tab-btn" data-tab="fu6" data-phase="followup">F 并发症 & 结局</button>
+    </div>
+
+    <!-- FU-A: 主观症状 -->
+    <div class="tab-panel active" id="fu1">
+      <div class="card card-fu">
+        <div class="section-title fu-title">患者主观症状 <span class="badge badge-fu">随访</span></div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>随访日期</label><input type="date"></div>
+          <div class="form-group"><label>术后天数 (自动)</label><input type="text" readonly placeholder="自动计算" style="background:#f0f0f0;"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">疼痛评估</div>
+        <div class="form-row form-row-3">
+          <div class="form-group">
+            <label>当前VAS疼痛 (0-10)</label>
+            <div class="scale-row">
+              <span class="scale-label">无</span>
+              <button class="scale-btn" onclick="selS(this,'fu_vas')">0</button><button class="scale-btn" onclick="selS(this,'fu_vas')">1</button><button class="scale-btn" onclick="selS(this,'fu_vas')">2</button><button class="scale-btn" onclick="selS(this,'fu_vas')">3</button><button class="scale-btn" onclick="selS(this,'fu_vas')">4</button><button class="scale-btn" onclick="selS(this,'fu_vas')">5</button><button class="scale-btn" onclick="selS(this,'fu_vas')">6</button><button class="scale-btn" onclick="selS(this,'fu_vas')">7</button><button class="scale-btn" onclick="selS(this,'fu_vas')">8</button><button class="scale-btn" onclick="selS(this,'fu_vas')">9</button><button class="scale-btn" onclick="selS(this,'fu_vas')">10</button>
+              <span class="scale-label">极重</span>
+            </div>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>疼痛主要部位</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_loc" value="anterior"> 膝前</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_loc" value="medial"> 内侧</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_loc" value="lateral"> 外侧</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_loc" value="posterior"> 膝后</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_loc" value="diffuse"> 弥漫</label>
+            </div>
+          </div>
+          <div class="form-group"><label>疼痛性质</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_type" value="rest"> 静息痛</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_type" value="activity"> 活动痛</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_type" value="night"> 夜间痛</label>
+              <label class="check-item fu-check"><input type="checkbox" name="fu_pain_type" value="start"> 启动痛</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsection-title fu-sub">肿胀 & 打软腿 & 交锁</div>
+        <div class="likert-group fu-likert">
+          <div class="likert-header">症状</div><div class="likert-header">无</div><div class="likert-header">偶尔</div><div class="likert-header">有时</div><div class="likert-header">经常</div><div class="likert-header">总是</div>
+          <div class="likert-row-item">膝关节肿胀</div><div class="likert-row-item"><input type="radio" name="fu_swell" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_swell" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_swell" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_swell" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_swell" value="4"></div>
+          <div class="likert-row-item">打软腿/不稳感</div><div class="likert-row-item"><input type="radio" name="fu_give" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_give" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_give" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_give" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_give" value="4"></div>
+          <div class="likert-row-item">交锁/卡顿</div><div class="likert-row-item"><input type="radio" name="fu_lock" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_lock" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_lock" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_lock" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_lock" value="4"></div>
+          <div class="likert-row-item">弹响/摩擦感</div><div class="likert-row-item"><input type="radio" name="fu_crep" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_crep" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_crep" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_crep" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_crep" value="4"></div>
+          <div class="likert-row-item">晨僵</div><div class="likert-row-item"><input type="radio" name="fu_stiff" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_stiff" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_stiff" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_stiff" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_stiff" value="4"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">膝关节总体自评</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="radio" name="fu_overall" value="5"> 非常好</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_overall" value="4"> 好</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_overall" value="3"> 一般</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_overall" value="2"> 差</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_overall" value="1"> 很差</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- FU-B: PROs评分 -->
+    <div class="tab-panel" id="fu2">
+      <div class="card card-fu">
+        <div class="section-title fu-title">术后患者报告结局 (PROs) <span class="badge badge-fu">随访</span></div>
+        <div class="callout callout-fu"><span class="callout-icon">📊</span>量表与术前完全一致，便于纵向对比。系统将自动计算改善值 (Δ) 和是否达到最小临床意义差异 (MCID)。</div>
+
+        <div class="subsection-title fu-sub">IKDC主观评分</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>IKDC总分 (0-100)</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>膝关节功能自评 (0-10)</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">功能评分汇总</div>
+        <div class="form-row form-row-5">
+          <div class="form-group"><label>Lysholm</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>Tegner</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+          <div class="form-group"><label>VAS疼痛</label><input type="number" min="0" max="10" placeholder="0-10"></div>
+          <div class="form-group"><label>ACL-RSI</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>Marx活动评分</label><input type="number" min="0" max="16" placeholder="0-16"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">KOOS五维度</div>
+        <div class="form-row form-row-5">
+          <div class="form-group"><label>疼痛</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>症状</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>ADL</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>运动</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+          <div class="form-group"><label>QoL</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">EQ-5D-5L</div>
+        <div class="form-row form-row-5">
+          <div class="form-group"><label>活动</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>自理</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>日常</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>疼痛</label><select><option>—</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div>
+          <div class="form-group"><label>EQ-VAS</label><input type="number" min="0" max="100" placeholder="0-100"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">患者满意度</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>对手术结果满意度</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_sat" value="5"> 非常满意</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_sat" value="4"> 满意</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_sat" value="3"> 一般</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_sat" value="2"> 不满意</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_sat" value="1"> 非常不满意</label>
+            </div>
+          </div>
+          <div class="form-group"><label>如有同样情况，是否愿意再次手术？</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_redo" value="y"> 是</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_redo" value="n"> 否</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_redo" value="unk"> 不确定</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FU-C: 体格检查 -->
+    <div class="tab-panel" id="fu3">
+      <div class="card card-fu">
+        <div class="section-title fu-title">医生体格检查 <span class="badge badge-fu">随访</span></div>
+
+        <div class="subsection-title fu-sub">关节稳定性（与术前对比）</div>
+        <div class="likert-group fu-likert">
+          <div class="likert-header">试验</div><div class="likert-header">0 (–)</div><div class="likert-header">1+</div><div class="likert-header">2+</div><div class="likert-header">3+</div><div class="likert-header">未查</div>
+          <div class="likert-row-item">Lachman</div><div class="likert-row-item"><input type="radio" name="fu_lach" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_lach" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_lach" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_lach" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_lach" value="na"></div>
+          <div class="likert-row-item">前抽屉</div><div class="likert-row-item"><input type="radio" name="fu_ad" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_ad" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_ad" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_ad" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_ad" value="na"></div>
+          <div class="likert-row-item">轴移 (Pivot Shift)</div><div class="likert-row-item"><input type="radio" name="fu_ps" value="0"></div><div class="likert-row-item"><input type="radio" name="fu_ps" value="1"></div><div class="likert-row-item"><input type="radio" name="fu_ps" value="2"></div><div class="likert-row-item"><input type="radio" name="fu_ps" value="3"></div><div class="likert-row-item"><input type="radio" name="fu_ps" value="na"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">关节活动度 (ROM)</div>
+        <div class="form-row form-row-4">
+          <div class="form-group"><label>患侧伸膝 (°)</label><input type="number" placeholder="°"></div>
+          <div class="form-group"><label>患侧屈膝 (°)</label><input type="number" placeholder="°"></div>
+          <div class="form-group"><label>健侧伸膝 (°)</label><input type="number" placeholder="°"></div>
+          <div class="form-group"><label>健侧屈膝 (°)</label><input type="number" placeholder="°"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">客观测量</div>
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>KT-1000/2000 侧-侧差 (mm)</label><input type="number" step="0.5" placeholder="mm"></div>
+          <div class="form-group"><label>大腿周径差 (cm)</label><input type="number" step="0.5" placeholder="髌上10cm处差值"></div>
+          <div class="form-group"><label>关节积液</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_eff" value="0"> 无</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_eff" value="1"> 少</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_eff" value="2"> 中</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_eff" value="3"> 大量</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsection-title fu-sub">单腿跳测试 (≥6个月随访)</div>
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>患侧单腿跳距离 (cm)</label><input type="number" placeholder="cm"></div>
+          <div class="form-group"><label>健侧单腿跳距离 (cm)</label><input type="number" placeholder="cm"></div>
+          <div class="form-group"><label>肢体对称指数 LSI (%)</label><input type="text" readonly placeholder="自动: 患/健×100" style="background:#f0f0f0;"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">IKDC客观等级 (医生评定)</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="radio" name="fu_ikdc_obj" value="A"> A 正常</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_ikdc_obj" value="B"> B 接近正常</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_ikdc_obj" value="C"> C 异常</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_ikdc_obj" value="D"> D 严重异常</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- FU-D: 影像学 -->
+    <div class="tab-panel" id="fu4">
+      <div class="card card-fu">
+        <div class="section-title fu-title">影像学随访 <span class="badge badge-fu">随访</span></div>
+        <div class="callout callout-fu"><span class="callout-icon">🔬</span>影像学检查根据临床需要安排，非每次随访必须。记录有检查时填写。</div>
+
+        <div class="subsection-title fu-sub">X线 (负重位)</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>是否行X线</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_xr" value="n"> 未查</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_xr" value="y"> 已查</label>
+            </div>
+          </div>
+          <div class="form-group"><label>隧道扩大</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_tun_wid" value="n"> 无</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_tun_wid" value="mild"> 轻度</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_tun_wid" value="mod"> 中度</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_tun_wid" value="sev"> 重度</label>
+            </div>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>Kellgren-Lawrence骨关节炎分级</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_kl" value="0"> 0</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_kl" value="1"> I</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_kl" value="2"> II</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_kl" value="3"> III</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_kl" value="4"> IV</label>
+            </div>
+          </div>
+          <div class="form-group"><label>关节间隙狭窄</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_jsn" value="n"> 无</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_jsn" value="med"> 内侧</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_jsn" value="lat"> 外侧</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_jsn" value="both"> 双侧</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+        <div class="subsection-title fu-sub">MRI随访</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>是否行MRI</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_mri" value="n"> 未查</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_mri" value="y"> 已查</label>
+            </div>
+          </div>
+          <div class="form-group"><label>移植物信号</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_sig" value="normal"> 正常/低信号</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_sig" value="high"> 高信号(成熟中)</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_sig" value="tear"> 部分/完全撕裂</label>
+            </div>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>移植物完整性</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_int" value="intact"> 完整</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_int" value="partial"> 部分撕裂</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_int" value="fail"> 完全失败</label>
+            </div>
+          </div>
+          <div class="form-group"><label>软骨变化</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_cart_prog" value="stable"> 稳定</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cart_prog" value="progress"> 进展</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cart_prog" value="improve"> 改善</label>
+            </div>
+          </div>
+        </div>
+        <div class="form-group"><label>影像学补充说明</label><textarea placeholder="其他发现..."></textarea></div>
+      </div>
+    </div>
+
+    <!-- FU-E: 康复情况 -->
+    <div class="tab-panel" id="fu5">
+      <div class="card card-rehab">
+        <div class="section-title rehab-title">康复参与情况 <span class="badge badge-rehab">康复</span></div>
+
+        <div class="subsection-title rehab-sub">康复模式</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="radio" name="rehab_mode" value="self"> 自行康复 (无专业指导)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_mode" value="intermittent"> 间断PT康复 (门诊随访式)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_mode" value="systematic"> 系统康复 (规律PT≥2次/周)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_mode" value="intensive"> 强化康复 (每日/住院)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_mode" value="remote"> 远程指导康复</label>
+        </div>
+
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>康复开始时间 (术后第几天)</label><input type="number" placeholder="天"></div>
+          <div class="form-group"><label>PT指导次数 (总计)</label><input type="number" placeholder="次"></div>
+          <div class="form-group"><label>当前是否仍在康复</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="rehab_ongoing" value="y"> 是</label>
+              <label class="check-item fu-check"><input type="radio" name="rehab_ongoing" value="n"> 已结束</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsection-title rehab-sub">康复依从性</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="radio" name="rehab_comply" value="5"> 优秀 (完全按方案)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_comply" value="4"> 良好 (大部分完成)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_comply" value="3"> 一般 (约50%完成)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_comply" value="2"> 较差 (偶尔进行)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_comply" value="1"> 未执行</label>
+        </div>
+
+        <div class="subsection-title rehab-sub">康复里程碑 <span style="font-weight:400;font-size:12px;color:var(--text-light);">（达成时勾选并填写达成日期/术后天数）</span></div>
+        <div class="likert-group fu-likert" style="grid-template-columns: 1.5fr 0.5fr 1fr;">
+          <div class="likert-header">里程碑</div><div class="likert-header">已达成</div><div class="likert-header">达成时间(术后天)</div>
+
+          <div class="likert-row-item">完全伸膝 (0°)</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_ext"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+
+          <div class="likert-row-item">屈膝 ≥120°</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_flex"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+
+          <div class="likert-row-item">脱拐行走</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_crutch"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+
+          <div class="likert-row-item">直线慢跑</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_jog"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+
+          <div class="likert-row-item">变向/敏捷训练</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_agility"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+
+          <div class="likert-row-item">运动专项训练</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_sport_train"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+
+          <div class="likert-row-item">完全重返运动</div>
+          <div class="likert-row-item"><input type="checkbox" name="ms_rts"></div>
+          <div class="likert-row-item"><input type="number" placeholder="天" style="width:70px;padding:3px 6px;border:1px solid #ddd;border-radius:4px;font-size:12px;"></div>
+        </div>
+
+        <div class="subsection-title rehab-sub">当前康复阶段</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="radio" name="rehab_phase" value="1"> I期 保护期 (0-6周)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_phase" value="2"> II期 早期活动 (6-12周)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_phase" value="3"> III期 强化训练 (3-6月)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_phase" value="4"> IV期 重返运动准备 (6-9月)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_phase" value="5"> V期 重返运动 (≥9月)</label>
+          <label class="check-item fu-check"><input type="radio" name="rehab_phase" value="6"> 康复完成</label>
+        </div>
+      </div>
+
+      <div class="card card-rehab">
+        <div class="section-title rehab-title">康复效果评估 <span class="badge badge-rehab">康复</span></div>
+
+        <div class="subsection-title rehab-sub">功能性测试 (≥6个月记录)</div>
+        <div class="form-row form-row-4">
+          <div class="form-group"><label>单腿跳 LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+          <div class="form-group"><label>交叉跳 LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+          <div class="form-group"><label>6米计时跳 LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+          <div class="form-group"><label>三次单腿跳 LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+        </div>
+
+        <div class="subsection-title rehab-sub">肌力测试</div>
+        <div class="form-row form-row-4">
+          <div class="form-group"><label>等速伸膝60°/s LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+          <div class="form-group"><label>等速屈膝60°/s LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+          <div class="form-group"><label>等速伸膝180°/s LSI (%)</label><input type="number" step="1" placeholder="%"></div>
+          <div class="form-group"><label>H/Q比值 (%)</label><input type="number" step="1" placeholder="%"></div>
+        </div>
+
+        <div class="subsection-title rehab-sub">重返运动综合评估</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>是否通过重返运动测试</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="rts_test" value="pass"> 通过</label>
+              <label class="check-item fu-check"><input type="radio" name="rts_test" value="fail"> 未通过</label>
+              <label class="check-item fu-check"><input type="radio" name="rts_test" value="na"> 未测</label>
+            </div>
+          </div>
+          <div class="form-group"><label>未通过原因</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="checkbox" name="rts_fail" value="strength"> 肌力不足</label>
+              <label class="check-item fu-check"><input type="checkbox" name="rts_fail" value="hop"> 跳跃LSI<90%</label>
+              <label class="check-item fu-check"><input type="checkbox" name="rts_fail" value="fear"> 心理恐惧</label>
+              <label class="check-item fu-check"><input type="checkbox" name="rts_fail" value="pain"> 疼痛</label>
+              <label class="check-item fu-check"><input type="checkbox" name="rts_fail" value="instab"> 不稳</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- FU-F: 并发症 & 结局 -->
+    <div class="tab-panel" id="fu6">
+      <div class="card card-fu">
+        <div class="section-title fu-title">术后并发症 <span class="badge badge-fu">随访</span></div>
+
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="radio" name="fu_comp" value="n"> 无并发症</label>
+          <label class="check-item fu-check"><input type="radio" name="fu_comp" value="y"> 有并发症</label>
+        </div>
+
+        <div class="field-hint">并发症类型（如适用，可多选）</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="infection_superficial"> 浅表感染</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="infection_deep"> 深部感染</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="dvt"> 深静脉血栓</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="pe"> 肺栓塞</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="stiffness"> 关节僵硬</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="cyclops"> Cyclops病变</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="donor_site"> 取腱处疼痛</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="hardware"> 内固定不适</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="numb"> 感觉麻木</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="crps"> CRPS</label>
+          <label class="check-item fu-check"><input type="checkbox" name="fu_comp_t" value="other"> 其他</label>
+        </div>
+
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>并发症严重程度 (Clavien-Dindo)</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_cd" value="1"> I</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cd" value="2"> II</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cd" value="3a"> IIIa</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cd" value="3b"> IIIb</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cd" value="4"> IV</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_cd" value="5"> V</label>
+            </div>
+          </div>
+          <div class="form-group"><label>并发症处理</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_comp_tx" value="conservative"> 保守治疗</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_comp_tx" value="procedure"> 手术/操作</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_comp_tx" value="observation"> 观察</label>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-fu">
+        <div class="section-title fu-title">移植物失败 & 再损伤</div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>同侧移植物失败/再撕裂</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_fail" value="n"> 无</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_graft_fail" value="y"> 有</label>
+            </div>
+          </div>
+          <div class="form-group"><label>对侧ACL损伤</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="fu_contra" value="n"> 无</label>
+              <label class="check-item fu-check"><input type="radio" name="fu_contra" value="y"> 有</label>
+            </div>
+          </div>
+        </div>
+        <div class="form-row form-row-2">
+          <div class="form-group"><label>再损伤日期</label><input type="date"></div>
+          <div class="form-group"><label>再损伤机制</label><input type="text" placeholder="如: 运动中非接触性"></div>
+        </div>
+        <div class="form-group"><label>是否行翻修手术</label>
+          <div class="check-group">
+            <label class="check-item fu-check"><input type="radio" name="fu_revision" value="n"> 否</label>
+            <label class="check-item fu-check"><input type="radio" name="fu_revision" value="y"> 是</label>
+            <label class="check-item fu-check"><input type="radio" name="fu_revision" value="planned"> 计划中</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card card-fu">
+        <div class="section-title fu-title">重返运动结局 <span class="badge badge-warn">核心结局</span></div>
+        <div class="form-row form-row-3">
+          <div class="form-group"><label>是否重返运动</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="rts" value="y"> 是</label>
+              <label class="check-item fu-check"><input type="radio" name="rts" value="n"> 否</label>
+              <label class="check-item fu-check"><input type="radio" name="rts" value="partial"> 部分</label>
+            </div>
+          </div>
+          <div class="form-group"><label>重返运动等级</label>
+            <div class="check-group">
+              <label class="check-item fu-check"><input type="radio" name="rts_lv" value="same"> 同等级</label>
+              <label class="check-item fu-check"><input type="radio" name="rts_lv" value="lower"> 降级</label>
+              <label class="check-item fu-check"><input type="radio" name="rts_lv" value="change"> 换项目</label>
+            </div>
+          </div>
+          <div class="form-group"><label>重返运动时间 (月)</label><input type="number" placeholder="月"></div>
+        </div>
+
+        <div class="subsection-title fu-sub">未重返运动原因 (如适用)</div>
+        <div class="check-group">
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="fear"> 心理恐惧</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="pain"> 疼痛</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="instab"> 不稳</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="stiff"> 僵硬/ROM受限</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="strength"> 肌力不足</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="lifestyle"> 生活方式改变</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="age"> 年龄原因</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="doctor_advice"> 医生建议</label>
+          <label class="check-item fu-check"><input type="checkbox" name="no_rts" value="other"> 其他</label>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button class="btn btn-outline" onclick="window.print()">🖨️ 打印</button>
+        <button class="btn btn-fu" onclick="alert('本次随访数据已保存 ✓')">💾 保存随访记录</button>
+      </div>
+    </div>
+
+  </div><!-- end phase_followup -->
+
+</div>
+
+<script>
+// Phase switching
+function switchPhase(phase, btn) {
+  document.querySelectorAll('.phase-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.phase-btn').forEach(b => { b.classList.remove('active-preop','active-followup'); });
+  document.getElementById('phase_'+phase).classList.add('active');
+  btn.classList.add(phase==='preop'?'active-preop':'active-followup');
+}
+
+// Tab switching within phase
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const phase = btn.dataset.phase;
+    const navId = phase === 'preop' ? 'preop_tabs' : 'fu_tabs';
+    const nav = document.getElementById(navId);
+    nav.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active','active-fu'));
+    btn.classList.add(phase==='followup'?'active-fu':'active');
+    // hide all tabs in this phase
+    const phaseEl = document.getElementById('phase_'+phase);
+    phaseEl.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    document.getElementById(btn.dataset.tab).classList.add('active');
+  });
+});
+
+// Scale button
+function selS(el, fid) {
+  el.parentElement.querySelectorAll('.scale-btn').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  const h = document.getElementById(fid);
+  if(h) h.value = el.textContent;
+}
+
+// Timepoint selector
+function selTP(btn) {
+  document.querySelectorAll('.tp-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+</script>
+
+</body>
+</html>
